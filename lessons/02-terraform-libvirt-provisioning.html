@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lesson 02 — Reproducible VMs with Terraform + libvirt</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+</head>
+<body>
+
+  <p class="eyebrow">Lesson 02 · Experiment 01 · The Substrate</p>
+  <h1>Three VMs from one <code>apply</code>, gone with one <code>destroy</code></h1>
+  <p class="subtitle">Infrastructure as Code for a lab whose whole purpose is breaking things and rebuilding them.</p>
+
+  <div class="key">
+    <span class="callout-label">Your win for this lesson</span>
+    You can explain the base-image → overlay → cloud-init model, spot why the first hand-written
+    <code>main.tf</code> would fail, and run <code>terraform apply</code> to get three SSH-able VMs.
+    Code lives in <code>labs/01-libvirt-cluster/</code>.
+  </div>
+
+  <h2>Why IaC here, specifically</h2>
+  <p>
+    Every later experiment - a router VM, an IPsec tunnel, BGP - is going to involve <em>deliberately
+    breaking the network</em> and watching what happens. If rebuilding the lab is a 40-minute
+    click-through in <code>virt-manager</code>, you'll avoid breaking it. If it's
+    <code>terraform destroy &amp;&amp; terraform apply</code>, you'll break it freely. Reproducibility
+    is what makes a failure lab usable. <a href="https://registry.terraform.io/providers/dmacvicar/libvirt/latest/docs">[libvirt provider]</a>
+  </p>
+
+  <h2>The mental model: one image, many thin disks</h2>
+  <p>
+    The naive idea is "download an OS image per VM." Wasteful. Terraform + libvirt does something
+    smarter, and it's worth holding in your head:
+  </p>
+
+  <figure>
+    <svg viewBox="0 0 560 300" role="img" aria-label="One base image backing three copy-on-write overlays, each paired with a cloud-init disk to form a VM">
+      <defs>
+        <marker id="a" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 z" fill="#6b6b6b"/></marker>
+      </defs>
+
+      <!-- base -->
+      <rect x="200" y="12" width="160" height="46" rx="9" fill="#eef4f7" stroke="#2c6e8f" stroke-width="1.5"/>
+      <text x="280" y="32" text-anchor="middle" font-family="ui-sans-serif,system-ui" font-size="12" font-weight="700" fill="#2c6e8f">base volume</text>
+      <text x="280" y="48" text-anchor="middle" font-family="ui-sans-serif,system-ui" font-size="10" fill="#6b6b6b">Ubuntu Noble · downloaded once · read-only</text>
+
+      <!-- overlays -->
+      <g font-family="ui-sans-serif,system-ui">
+        <line x1="240" y1="58" x2="100" y2="96" stroke="#2c6e8f" stroke-width="1.3" stroke-dasharray="4 3" marker-end="url(#a)"/>
+        <line x1="280" y1="58" x2="280" y2="96" stroke="#2c6e8f" stroke-width="1.3" stroke-dasharray="4 3" marker-end="url(#a)"/>
+        <line x1="320" y1="58" x2="460" y2="96" stroke="#2c6e8f" stroke-width="1.3" stroke-dasharray="4 3" marker-end="url(#a)"/>
+
+        <rect x="30"  y="98" width="140" height="34" rx="7" fill="#fbf3ec" stroke="#b3541e"/><text x="100" y="119" text-anchor="middle" font-size="11" fill="#b3541e">overlay 1 (CoW)</text>
+        <rect x="210" y="98" width="140" height="34" rx="7" fill="#fbf3ec" stroke="#b3541e"/><text x="280" y="119" text-anchor="middle" font-size="11" fill="#b3541e">overlay 2 (CoW)</text>
+        <rect x="390" y="98" width="140" height="34" rx="7" fill="#fbf3ec" stroke="#b3541e"/><text x="460" y="119" text-anchor="middle" font-size="11" fill="#b3541e">overlay 3 (CoW)</text>
+
+        <!-- cloudinit -->
+        <rect x="30"  y="150" width="140" height="30" rx="7" fill="#fff" stroke="#e2e2dc"/><text x="100" y="169" text-anchor="middle" font-size="10">cloud-init 1</text>
+        <rect x="210" y="150" width="140" height="30" rx="7" fill="#fff" stroke="#e2e2dc"/><text x="280" y="169" text-anchor="middle" font-size="10">cloud-init 2</text>
+        <rect x="390" y="150" width="140" height="30" rx="7" fill="#fff" stroke="#e2e2dc"/><text x="460" y="169" text-anchor="middle" font-size="10">cloud-init 3</text>
+
+        <!-- domains -->
+        <rect x="30"  y="196" width="140" height="72" rx="9" fill="#f4f3ee" stroke="#1a1a1a" stroke-width="1.3"/>
+        <rect x="210" y="196" width="140" height="72" rx="9" fill="#f4f3ee" stroke="#1a1a1a" stroke-width="1.3"/>
+        <rect x="390" y="196" width="140" height="72" rx="9" fill="#f4f3ee" stroke="#1a1a1a" stroke-width="1.3"/>
+        <text x="100" y="216" text-anchor="middle" font-size="11" font-weight="700">k8s-node-1</text>
+        <text x="280" y="216" text-anchor="middle" font-size="11" font-weight="700">k8s-node-2</text>
+        <text x="460" y="216" text-anchor="middle" font-size="11" font-weight="700">k8s-node-3</text>
+        <text x="100" y="236" text-anchor="middle" font-size="9" fill="#6b6b6b">disk + init + NIC</text>
+        <text x="280" y="236" text-anchor="middle" font-size="9" fill="#6b6b6b">disk + init + NIC</text>
+        <text x="460" y="236" text-anchor="middle" font-size="9" fill="#6b6b6b">disk + init + NIC</text>
+        <text x="100" y="256" text-anchor="middle" font-size="9" fill="#2c6e8f">DHCP → IP</text>
+        <text x="280" y="256" text-anchor="middle" font-size="9" fill="#2c6e8f">DHCP → IP</text>
+        <text x="460" y="256" text-anchor="middle" font-size="9" fill="#2c6e8f">DHCP → IP</text>
+
+        <line x1="100" y1="132" x2="100" y2="150" stroke="#6b6b6b" stroke-width="1.1" marker-end="url(#a)"/>
+        <line x1="280" y1="132" x2="280" y2="150" stroke="#6b6b6b" stroke-width="1.1" marker-end="url(#a)"/>
+        <line x1="460" y1="132" x2="460" y2="150" stroke="#6b6b6b" stroke-width="1.1" marker-end="url(#a)"/>
+        <line x1="100" y1="180" x2="100" y2="196" stroke="#6b6b6b" stroke-width="1.1" marker-end="url(#a)"/>
+        <line x1="280" y1="180" x2="280" y2="196" stroke="#6b6b6b" stroke-width="1.1" marker-end="url(#a)"/>
+        <line x1="460" y1="180" x2="460" y2="196" stroke="#6b6b6b" stroke-width="1.1" marker-end="url(#a)"/>
+      </g>
+    </svg>
+    <figcaption>One read-only base image. Each VM = a thin copy-on-write disk + a cloud-init disk. Overlays store only what that node changes.</figcaption>
+  </figure>
+
+  <p>The three libvirt resources that build this, and what each is for:</p>
+  <table>
+    <thead><tr><th>Resource</th><th>Role</th></tr></thead>
+    <tbody>
+      <tr><td><code>libvirt_volume</code> (base)</td><td>Download the Ubuntu cloud image <em>once</em>. Read-only backing file.</td></tr>
+      <tr><td><code>libvirt_volume</code> (overlay, <code>count=3</code>)</td><td>Per-node disk via <code>base_volume_id</code>. Copy-on-write: only changed blocks stored.</td></tr>
+      <tr><td><code>libvirt_cloudinit_disk</code> (<code>count=3</code>)</td><td>Injects your SSH key + a <code>ubuntu</code> sudo user + hostname on first boot.</td></tr>
+      <tr><td><code>libvirt_domain</code> (<code>count=3</code>)</td><td>The VM: wires disk + cloud-init + NIC, waits for a DHCP lease.</td></tr>
+    </tbody>
+  </table>
+
+  <div class="note">
+    <span class="callout-label">Why cloud-init is not optional</span>
+    Ubuntu <em>cloud</em> images ship with no password and no login user - they expect a cloud to hand
+    them config at boot. On a laptop, <strong>you</strong> are the cloud. No cloud-init disk = a VM
+    that boots perfectly and that you can never log into.
+    <a href="https://cloudinit.readthedocs.io/en/latest/reference/examples.html">[cloud-init examples]</a>
+  </div>
+
+  <h2>The four bugs in the first draft</h2>
+  <p>Your hand-written <code>main.tf</code> was close. These four are exactly what the lab code fixes:</p>
+  <table>
+    <thead><tr><th>Bug</th><th>Consequence</th><th>Fix</th></tr></thead>
+    <tbody>
+      <tr><td>All 3 domains shared one <code>volume_id</code></td><td>3 VMs write the same disk → corruption / boot fail</td><td>Per-node overlay with <code>count</code> + <code>base_volume_id</code></td></tr>
+      <tr><td>No cloud-init disk</td><td>No user, no key → unreachable VM</td><td><code>libvirt_cloudinit_disk</code> per node</td></tr>
+      <tr><td>Image URL markdown-linkified</td><td>Invalid HCL string</td><td>Plain string in a <code>variable</code></td></tr>
+      <tr><td><code>count</code> only on the domain</td><td>1 disk vs 3 VMs mismatch</td><td><code>count</code> on volume + init + domain</td></tr>
+    </tbody>
+  </table>
+
+  <div class="key">
+    <span class="callout-label">Version trap (real)</span>
+    The provider's <code>main</code>-branch docs online show a new schema
+    (<code>os = {}</code>, <code>devices = { disks = [] }</code>). That is <strong>unreleased</strong>.
+    The lab pins <code>~&gt; 0.8</code>, which uses the classic
+    <code>disk { volume_id }</code> style. Copying the new docs against an old pin fails to apply.
+  </div>
+
+  <h2>Run it</h2>
+  <p>Full prerequisites (libvirt group, default net/pool, Fedora SELinux note) are in
+    <a href="../labs/01-libvirt-cluster/README.md">the lab README</a>. The core loop:</p>
+  <pre><code>cd labs/01-libvirt-cluster
+cp terraform.tfvars.example terraform.tfvars   # paste your SSH public key
+terraform init
+terraform apply
+terraform output ssh          # copy-paste SSH lines
+
+# the whole point - reset the lab in one line:
+terraform destroy -auto-approve &amp;&amp; terraform apply -auto-approve</code></pre>
+
+  <h2>Quick retrieval check</h2>
+  <div class="quiz" id="q1">
+    <p class="q">1. Why does each VM need its own overlay volume instead of one shared disk?</p>
+    <button data-c="1">Overlays boot a little faster</button>
+    <button data-c="0">Shared writes corrupt the disk</button>
+    <button data-c="1">Terraform requires unique names</button>
+    <p class="feedback"></p>
+  </div>
+  <div class="quiz" id="q2">
+    <p class="q">2. On a laptop with no cloud, what supplies the VM's SSH key at first boot?</p>
+    <button data-c="1">The base image default</button>
+    <button data-c="0">The cloud-init disk</button>
+    <button data-c="1">The libvirt DHCP lease</button>
+    <p class="feedback"></p>
+  </div>
+
+  <div class="ask-teacher">
+    <strong>I'm your teacher — ask me anything.</strong> Want to see how copy-on-write actually stores
+    diffs? Curious how <code>wait_for_lease</code> finds the IP? Hit an SELinux denial on Fedora?
+    Wondering whether to make the 3 nodes servers or 1-server+2-agents once k3s goes on top? Ask
+    before Experiment 2 (the router VM), where the networking starts for real.
+  </div>
+
+  <div class="lesson-footer">
+    <p>
+      <span class="pill">Primary source</span>
+      <a href="https://registry.terraform.io/providers/dmacvicar/libvirt/latest/docs/resources/domain">dmacvicar/libvirt — libvirt_domain docs</a>. Pin <code>~&gt; 0.8</code>.
+    </p>
+    <p>
+      <span class="pill">Lab</span> <a href="../labs/01-libvirt-cluster/README.md">labs/01-libvirt-cluster</a> ·
+      <span class="pill">Prev</span> <a href="0001-k3s-architecture-and-3-node-topology.html">Lesson 01 — k3s architecture</a> ·
+      <span class="pill">Reference</span> <a href="../reference/glossary.html">Glossary</a>
+    </p>
+    <p><span class="pill">Up next</span> Experiment 2 — a router VM as the gateway for a private app VM.</p>
+  </div>
+
+  <script>
+    document.querySelectorAll('.quiz').forEach(function (quiz) {
+      var fb = quiz.querySelector('.feedback');
+      quiz.querySelectorAll('button').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var ok = btn.getAttribute('data-c') === '0'; // data-c="0" = intended answer (no position clue)
+          quiz.querySelectorAll('button').forEach(function (b) { b.disabled = true; });
+          if (ok) { btn.classList.add('correct'); fb.textContent = '✓ Right. Independent overlays keep nodes from clobbering each other; cloud-init is what injects your key.'; fb.style.color = 'var(--good)'; }
+          else    { btn.classList.add('wrong');   fb.textContent = '✗ Re-read the model above, then reset and retry.'; fb.style.color = 'var(--warn)'; }
+        });
+      });
+    });
+  </script>
+
+</body>
+</html>

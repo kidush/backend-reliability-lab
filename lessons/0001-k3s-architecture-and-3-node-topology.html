@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lesson 01 — k3s Architecture & the 3-Node Cluster</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+</head>
+<body>
+
+  <p class="eyebrow">Lesson 01 · The Cluster</p>
+  <h1>What a k3s cluster <em>is</em> — and why three nodes</h1>
+  <p class="subtitle">Before you type a single install command, hold the shape of the thing in your head.</p>
+
+  <div class="key">
+    <span class="callout-label">Your win for this lesson</span>
+    By the end you can draw the 3-VM topology you're about to build, name what runs on each node,
+    and explain <em>why it's three and not two</em> — without looking it up.
+  </div>
+
+  <h2>Where this sits in the mission</h2>
+  <p>
+    The whole journey is three stops: <strong>a cluster</strong> → <strong>a sandbox</strong> →
+    <strong>a mini Cloud Run</strong>. Everything later runs <em>on</em> the cluster you build here,
+    so this is the foundation slab.
+  </p>
+
+  <figure>
+    <svg viewBox="0 0 680 90" role="img" aria-label="Journey map: k3s then gVisor then Knative">
+      <defs>
+        <marker id="arw" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto">
+          <path d="M0,0 L9,4.5 L0,9 z" fill="#6b6b6b"/>
+        </marker>
+      </defs>
+      <rect x="8"   y="24" width="180" height="44" rx="9" fill="#fbf3ec" stroke="#b3541e"/>
+      <rect x="250" y="24" width="180" height="44" rx="9" fill="#f3f7f9" stroke="#2c6e8f"/>
+      <rect x="492" y="24" width="180" height="44" rx="9" fill="#f3f7f9" stroke="#2c6e8f"/>
+      <text x="98"  y="42" text-anchor="middle" font-family="ui-sans-serif,system-ui" font-size="14" font-weight="700" fill="#b3541e">k3s cluster</text>
+      <text x="98"  y="58" text-anchor="middle" font-family="ui-sans-serif,system-ui" font-size="11" fill="#6b6b6b">3 VMs · you are here</text>
+      <text x="340" y="42" text-anchor="middle" font-family="ui-sans-serif,system-ui" font-size="14" font-weight="700" fill="#2c6e8f">gVisor</text>
+      <text x="340" y="58" text-anchor="middle" font-family="ui-sans-serif,system-ui" font-size="11" fill="#6b6b6b">syscall sandbox</text>
+      <text x="582" y="42" text-anchor="middle" font-family="ui-sans-serif,system-ui" font-size="14" font-weight="700" fill="#2c6e8f">Knative</text>
+      <text x="582" y="58" text-anchor="middle" font-family="ui-sans-serif,system-ui" font-size="11" fill="#6b6b6b">scale-to-zero</text>
+      <line x1="192" y1="46" x2="246" y2="46" stroke="#6b6b6b" stroke-width="1.5" marker-end="url(#arw)"/>
+      <line x1="434" y1="46" x2="488" y2="46" stroke="#6b6b6b" stroke-width="1.5" marker-end="url(#arw)"/>
+    </svg>
+    <figcaption>The three stops. Today: the orange box.</figcaption>
+  </figure>
+
+  <h2>k3s in one breath</h2>
+  <p>
+    <strong>k3s is Kubernetes, packaged as a single ~60&nbsp;MB binary.</strong> Same API you already
+    drive with <code>kubectl</code> — but the pile of control-plane processes (API server, scheduler,
+    controller-manager) plus a container runtime, a CNI, DNS, and an ingress controller are all bundled
+    and pre-wired. It strips out cloud-provider bloat and legacy alpha code, which is why it fits a
+    homelab VM. <a href="https://docs.k3s.io/architecture">[k3s architecture]</a>
+  </p>
+
+  <div class="note">
+    <span class="callout-label">Mental model</span>
+    Managed Kubernetes (EKS/GKE) = you rent the control plane, someone else assembles it.
+    <strong>k3s = you get the whole engine in one crate</strong> and bolt it together yourself.
+    That assembling is exactly the "internals" you said felt fuzzy.
+  </div>
+
+  <h2>Two kinds of node</h2>
+  <p>Every node in a k3s cluster is started one of two ways:</p>
+  <table>
+    <thead><tr><th>Role</th><th>Command</th><th>Runs</th></tr></thead>
+    <tbody>
+      <tr><td><strong>Server</strong></td><td><code>k3s server</code></td><td>Control plane <em>+</em> the datastore <em>+</em> also runs workloads. This is the brain.</td></tr>
+      <tr><td><strong>Agent</strong></td><td><code>k3s agent</code></td><td>Workloads only. No datastore, no control plane. Pure muscle.</td></tr>
+    </tbody>
+  </table>
+  <p>
+    <em>Both</em> roles run the same three lower-level pieces on every node:
+    the <strong>kubelet</strong> (the per-node agent that starts pods), the
+    <strong>container runtime</strong> (k3s embeds <code>containerd</code>), and the
+    <strong>CNI</strong> (k3s ships <code>flannel</code> for pod networking).
+    Servers additionally run the API server, scheduler, controller-manager, the
+    <code>etcd</code>/SQLite datastore, plus k3s's batteries-included extras:
+    <code>CoreDNS</code> (cluster DNS), <code>Traefik</code> (ingress), and <code>ServiceLB</code>
+    (a load-balancer for <code>Service type: LoadBalancer</code>). <a href="reference/glossary.html">[glossary]</a>
+  </p>
+
+  <h2>Your 3-node topology</h2>
+  <p>
+    For this mission you'll run <strong>three server nodes</strong> — a full high-availability control
+    plane where the three servers share an <strong>embedded etcd</strong> datastore. Every node is a
+    server, so every node can serve the API <em>and</em> run your pods.
+  </p>
+
+  <figure>
+    <svg viewBox="0 0 560 300" role="img" aria-label="Three k3s server nodes sharing embedded etcd, with a kubectl client">
+      <!-- kubectl client -->
+      <rect x="215" y="8" width="130" height="34" rx="7" fill="#fff" stroke="#1a1a1a"/>
+      <text x="280" y="30" text-anchor="middle" font-family="ui-monospace,monospace" font-size="13" fill="#1a1a1a">kubectl</text>
+      <line x1="280" y1="42" x2="280" y2="70" stroke="#6b6b6b" stroke-width="1.5" marker-end="url(#arw2)"/>
+      <defs>
+        <marker id="arw2" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto">
+          <path d="M0,0 L9,4.5 L0,9 z" fill="#6b6b6b"/>
+        </marker>
+      </defs>
+
+      <!-- three nodes -->
+      <g font-family="ui-sans-serif,system-ui">
+        <!-- node template positions -->
+        <rect x="20"  y="78" width="160" height="150" rx="10" fill="#fbf3ec" stroke="#b3541e" stroke-width="1.5"/>
+        <rect x="200" y="78" width="160" height="150" rx="10" fill="#fbf3ec" stroke="#b3541e" stroke-width="1.5"/>
+        <rect x="380" y="78" width="160" height="150" rx="10" fill="#fbf3ec" stroke="#b3541e" stroke-width="1.5"/>
+
+        <text x="100" y="98" text-anchor="middle" font-size="12" font-weight="700" fill="#b3541e">server-1 (VM)</text>
+        <text x="280" y="98" text-anchor="middle" font-size="12" font-weight="700" fill="#b3541e">server-2 (VM)</text>
+        <text x="460" y="98" text-anchor="middle" font-size="12" font-weight="700" fill="#b3541e">server-3 (VM)</text>
+
+        <!-- inside each: control plane + etcd + kubelet -->
+        <g font-size="10" fill="#1a1a1a">
+          <rect x="32"  y="108" width="136" height="22" rx="4" fill="#fff" stroke="#e2e2dc"/><text x="100" y="123" text-anchor="middle">api · sched · ctrl-mgr</text>
+          <rect x="212" y="108" width="136" height="22" rx="4" fill="#fff" stroke="#e2e2dc"/><text x="280" y="123" text-anchor="middle">api · sched · ctrl-mgr</text>
+          <rect x="392" y="108" width="136" height="22" rx="4" fill="#fff" stroke="#e2e2dc"/><text x="460" y="123" text-anchor="middle">api · sched · ctrl-mgr</text>
+
+          <rect x="32"  y="136" width="136" height="22" rx="4" fill="#eef4f7" stroke="#2c6e8f"/><text x="100" y="151" text-anchor="middle" fill="#2c6e8f">etcd</text>
+          <rect x="212" y="136" width="136" height="22" rx="4" fill="#eef4f7" stroke="#2c6e8f"/><text x="280" y="151" text-anchor="middle" fill="#2c6e8f">etcd</text>
+          <rect x="392" y="136" width="136" height="22" rx="4" fill="#eef4f7" stroke="#2c6e8f"/><text x="460" y="151" text-anchor="middle" fill="#2c6e8f">etcd</text>
+
+          <rect x="32"  y="164" width="136" height="22" rx="4" fill="#fff" stroke="#e2e2dc"/><text x="100" y="179" text-anchor="middle">kubelet · containerd</text>
+          <rect x="212" y="164" width="136" height="22" rx="4" fill="#fff" stroke="#e2e2dc"/><text x="280" y="179" text-anchor="middle">kubelet · containerd</text>
+          <rect x="392" y="164" width="136" height="22" rx="4" fill="#fff" stroke="#e2e2dc"/><text x="460" y="179" text-anchor="middle">kubelet · containerd</text>
+
+          <rect x="32"  y="192" width="136" height="24" rx="4" fill="#f4f3ee" stroke="#e2e2dc"/><text x="100" y="208" text-anchor="middle">your pods</text>
+          <rect x="212" y="192" width="136" height="24" rx="4" fill="#f4f3ee" stroke="#e2e2dc"/><text x="280" y="208" text-anchor="middle">your pods</text>
+          <rect x="392" y="192" width="136" height="24" rx="4" fill="#f4f3ee" stroke="#e2e2dc"/><text x="460" y="208" text-anchor="middle">your pods</text>
+        </g>
+      </g>
+
+      <!-- etcd raft links -->
+      <line x1="168" y1="147" x2="212" y2="147" stroke="#2c6e8f" stroke-width="1.5" stroke-dasharray="4 3"/>
+      <line x1="348" y1="147" x2="392" y2="147" stroke="#2c6e8f" stroke-width="1.5" stroke-dasharray="4 3"/>
+      <path d="M100 216 Q280 270 460 216" fill="none" stroke="#2c6e8f" stroke-width="1.5" stroke-dasharray="4 3"/>
+      <text x="280" y="262" text-anchor="middle" font-family="ui-sans-serif,system-ui" font-size="10" fill="#2c6e8f">etcd raft — replicated cluster state</text>
+    </svg>
+    <figcaption>Three servers, one replicated brain. kubectl can talk to any of them.</figcaption>
+  </figure>
+
+  <h2>Why three? (the whole point)</h2>
+  <p>
+    The datastore is <strong>etcd</strong>, and etcd stays consistent using a <em>quorum</em> —
+    a strict majority of members must agree on every write. Majority of&nbsp;N is
+    <code>floor(N/2)+1</code>:
+  </p>
+  <table>
+    <thead><tr><th>Servers</th><th>Quorum needed</th><th>Can lose</th><th>Verdict</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td>1</td><td>0</td><td>No HA — one reboot = cluster down.</td></tr>
+      <tr><td>2</td><td>2</td><td>0</td><td>Worse: lose either and you're <em>below</em> quorum.</td></tr>
+      <tr><td><strong>3</strong></td><td><strong>2</strong></td><td><strong>1</strong></td><td><strong>Sweet spot — survives one node down.</strong></td></tr>
+    </tbody>
+  </table>
+  <div class="why">
+    <span class="callout-label">Why not two</span>
+    Two nodes need <em>both</em> alive for a majority, so a 2-node cluster is <em>less</em> available
+    than one careful node — any single failure halts writes. Three is the smallest cluster that can
+    lose a member and keep running. That's why HA control planes come in odd numbers (3, 5, 7).
+    <a href="https://docs.k3s.io/datastore/ha-embedded">[k3s HA / embedded etcd]</a>
+  </div>
+
+  <h2>Quick retrieval check</h2>
+  <p>Answer from memory — that's what makes it stick.</p>
+
+  <div class="quiz" id="q1">
+    <p class="q">1. In your 3-server cluster, how many nodes can fail while writes still succeed?</p>
+    <button data-c="1">Exactly zero nodes</button>
+    <button data-c="0">Only one node</button>
+    <button data-c="1">Any two nodes</button>
+    <p class="feedback"></p>
+  </div>
+
+  <div class="quiz" id="q2">
+    <p class="q">2. Which piece is present on a <em>server</em> node but never on an agent node?</p>
+    <button data-c="1">The kubelet daemon</button>
+    <button data-c="0">The etcd datastore</button>
+    <button data-c="1">The containerd runtime</button>
+    <p class="feedback"></p>
+  </div>
+
+  <div class="ask-teacher">
+    <strong>I'm your teacher — ask me anything.</strong> Fuzzy on what a CNI actually does? Want the
+    difference between flannel and Cilium? Curious why k3s picked Traefik? Not sure whether to use
+    Proxmox or plain VirtualBox for the VMs? Ask before moving on — the next lesson assumes this shape
+    is solid.
+  </div>
+
+  <div class="lesson-footer">
+    <p>
+      <span class="pill">Primary source</span>
+      Read next: <a href="https://docs.k3s.io/architecture">docs.k3s.io/architecture</a> — the canonical
+      description of server vs agent nodes and the datastore. 10 minutes, worth it.
+    </p>
+    <p>
+      <span class="pill">Reference</span> <a href="reference/glossary.html">Glossary</a> — every term above, defined.<br>
+      <span class="pill">Up next</span> Lesson 02 (hands-on): provision 3 VMs &amp; run the k3s installer to make this diagram real.
+    </p>
+  </div>
+
+  <script>
+    // Shared quiz behavior. Buttons carry data-c="1" (correct) / "0" (wrong).
+    document.querySelectorAll('.quiz').forEach(function (quiz) {
+      var fb = quiz.querySelector('.feedback');
+      quiz.querySelectorAll('button').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var ok = btn.getAttribute('data-c') === '0'; // data-c="0" marks the intended answer
+          // NOTE: correct answer is the one with data-c="0" to avoid position clues.
+          quiz.querySelectorAll('button').forEach(function (b) { b.disabled = true; });
+          if (ok) { btn.classList.add('correct'); fb.textContent = '✓ Right. Quorum = floor(N/2)+1, so 3 tolerates 1 failure; and only servers hold etcd.'; fb.style.color = 'var(--good)'; }
+          else    { btn.classList.add('wrong');   fb.textContent = '✗ Not quite — re-read “Why three?” above, then reset and retry.'; fb.style.color = 'var(--warn)'; }
+        });
+      });
+    });
+  </script>
+
+</body>
+</html>
