@@ -3,19 +3,19 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Lesson 01 — k3s Architecture & the 3-Node Cluster</title>
+  <title>Lesson 01 - k3s Architecture & the 3-Node Cluster</title>
   <link rel="stylesheet" href="../assets/styles.css">
 </head>
 <body>
 
   <p class="eyebrow">Lesson 01 · The Cluster</p>
-  <h1>What a k3s cluster <em>is</em> — and why three nodes</h1>
+  <h1>What a k3s cluster <em>is</em> - and why three nodes</h1>
   <p class="subtitle">Before you type a single install command, hold the shape of the thing in your head.</p>
 
   <div class="key">
     <span class="callout-label">Your win for this lesson</span>
     By the end you can draw the 3-VM topology you're about to build, name what runs on each node,
-    and explain <em>why it's three and not two</em> — without looking it up.
+    and explain <em>why it's three and not two</em> - without looking it up.
   </div>
 
   <h2>Where this sits in the mission</h2>
@@ -50,7 +50,7 @@
   <h2>k3s in one breath</h2>
   <p>
     <strong>k3s is Kubernetes, packaged as a single ~60&nbsp;MB binary.</strong> Same API you already
-    drive with <code>kubectl</code> — but the pile of control-plane processes (API server, scheduler,
+    drive with <code>kubectl</code> - but the pile of control-plane processes (API server, scheduler,
     controller-manager) plus a container runtime, a CNI, DNS, and an ingress controller are all bundled
     and pre-wired. It strips out cloud-provider bloat and legacy alpha code, which is why it fits a
     homelab VM. <a href="https://docs.k3s.io/architecture">[k3s architecture]</a>
@@ -85,7 +85,7 @@
 
   <h2>Your 3-node topology</h2>
   <p>
-    For this mission you'll run <strong>three server nodes</strong> — a full high-availability control
+    For this mission you'll run <strong>three server nodes</strong> - a full high-availability control
     plane where the three servers share an <strong>embedded etcd</strong> datastore. Every node is a
     server, so every node can serve the API <em>and</em> run your pods.
   </p>
@@ -137,35 +137,35 @@
       <line x1="168" y1="147" x2="212" y2="147" stroke="#2c6e8f" stroke-width="1.5" stroke-dasharray="4 3"/>
       <line x1="348" y1="147" x2="392" y2="147" stroke="#2c6e8f" stroke-width="1.5" stroke-dasharray="4 3"/>
       <path d="M100 216 Q280 270 460 216" fill="none" stroke="#2c6e8f" stroke-width="1.5" stroke-dasharray="4 3"/>
-      <text x="280" y="262" text-anchor="middle" font-family="ui-sans-serif,system-ui" font-size="10" fill="#2c6e8f">etcd raft — replicated cluster state</text>
+      <text x="280" y="262" text-anchor="middle" font-family="ui-sans-serif,system-ui" font-size="10" fill="#2c6e8f">etcd raft - replicated cluster state</text>
     </svg>
     <figcaption>Three servers, one replicated brain. kubectl can talk to any of them.</figcaption>
   </figure>
 
   <h2>Why three? (the whole point)</h2>
   <p>
-    The datastore is <strong>etcd</strong>, and etcd stays consistent using a <em>quorum</em> —
+    The datastore is <strong>etcd</strong>, and etcd stays consistent using a <em>quorum</em> -
     a strict majority of members must agree on every write. Majority of&nbsp;N is
     <code>floor(N/2)+1</code>:
   </p>
   <table>
     <thead><tr><th>Servers</th><th>Quorum needed</th><th>Can lose</th><th>Verdict</th></tr></thead>
     <tbody>
-      <tr><td>1</td><td>1</td><td>0</td><td>No HA — one reboot = cluster down.</td></tr>
+      <tr><td>1</td><td>1</td><td>0</td><td>No HA - one reboot = cluster down.</td></tr>
       <tr><td>2</td><td>2</td><td>0</td><td>Worse: lose either and you're <em>below</em> quorum.</td></tr>
-      <tr><td><strong>3</strong></td><td><strong>2</strong></td><td><strong>1</strong></td><td><strong>Sweet spot — survives one node down.</strong></td></tr>
+      <tr><td><strong>3</strong></td><td><strong>2</strong></td><td><strong>1</strong></td><td><strong>Sweet spot - survives one node down.</strong></td></tr>
     </tbody>
   </table>
   <div class="why">
     <span class="callout-label">Why not two</span>
     Two nodes need <em>both</em> alive for a majority, so a 2-node cluster is <em>less</em> available
-    than one careful node — any single failure halts writes. Three is the smallest cluster that can
+    than one careful node - any single failure halts writes. Three is the smallest cluster that can
     lose a member and keep running. That's why HA control planes come in odd numbers (3, 5, 7).
     <a href="https://docs.k3s.io/datastore/ha-embedded">[k3s HA / embedded etcd]</a>
   </div>
 
   <h2>Quick retrieval check</h2>
-  <p>Answer from memory — that's what makes it stick.</p>
+  <p>Answer from memory - that's what makes it stick.</p>
 
   <div class="quiz" id="q1">
     <p class="q">1. In your 3-server cluster, how many nodes can fail while writes still succeed?</p>
@@ -184,20 +184,20 @@
   </div>
 
   <div class="ask-teacher">
-    <strong>I'm your teacher — ask me anything.</strong> Fuzzy on what a CNI actually does? Want the
+    <strong>I'm your teacher - ask me anything.</strong> Fuzzy on what a CNI actually does? Want the
     difference between flannel and Cilium? Curious why k3s picked Traefik? Not sure whether to use
-    Proxmox or plain VirtualBox for the VMs? Ask before moving on — the next lesson assumes this shape
+    Proxmox or plain VirtualBox for the VMs? Ask before moving on - the next lesson assumes this shape
     is solid.
   </div>
 
   <div class="lesson-footer">
     <p>
       <span class="pill">Primary source</span>
-      Read next: <a href="https://docs.k3s.io/architecture">docs.k3s.io/architecture</a> — the canonical
+      Read next: <a href="https://docs.k3s.io/architecture">docs.k3s.io/architecture</a> - the canonical
       description of server vs agent nodes and the datastore. 10 minutes, worth it.
     </p>
     <p>
-      <span class="pill">Reference</span> <a href="reference/glossary.html">Glossary</a> — every term above, defined.<br>
+      <span class="pill">Reference</span> <a href="reference/glossary.html">Glossary</a> - every term above, defined.<br>
       <span class="pill">Up next</span> Lesson 02 (hands-on): provision 3 VMs &amp; run the k3s installer to make this diagram real.
     </p>
   </div>
@@ -212,7 +212,7 @@
           // NOTE: correct answer is the one with data-c="0" to avoid position clues.
           quiz.querySelectorAll('button').forEach(function (b) { b.disabled = true; });
           if (ok) { btn.classList.add('correct'); fb.textContent = '✓ Right. Quorum = floor(N/2)+1, so 3 tolerates 1 failure; and only servers hold etcd.'; fb.style.color = 'var(--good)'; }
-          else    { btn.classList.add('wrong');   fb.textContent = '✗ Not quite — re-read “Why three?” above, then reset and retry.'; fb.style.color = 'var(--warn)'; }
+          else    { btn.classList.add('wrong');   fb.textContent = '✗ Not quite - re-read “Why three?” above, then reset and retry.'; fb.style.color = 'var(--warn)'; }
         });
       });
     });

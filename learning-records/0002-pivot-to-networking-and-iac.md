@@ -1,7 +1,7 @@
-# 0002 — Pivot: distributed-systems/networking focus, IaC-first
+# 0002 - Pivot: distributed-systems/networking focus, IaC-first
 
 **Date:** 2026-07-10
-**Status:** active — supersedes the framing in [0001](0001-mission-and-baseline.md)
+**Status:** active - supersedes the framing in [0001](0001-mission-and-baseline.md)
 
 ## What changed
 Two corrections surfaced after Lesson 01:
@@ -17,12 +17,12 @@ Two corrections surfaced after Lesson 01:
 ## Decisions
 - **IaC-first.** Rebuild from scratch with Terraform + libvirt; reproducibility (destroy/recreate in
   one command) is a first-class requirement, because the point is breaking things on purpose.
-- **Focus Experiment 1 only** for now (libvirt). Hybrid-cloud experiments 5–7 parked.
+- **Focus Experiment 1 only** for now (libvirt). Hybrid-cloud experiments 5-7 parked.
 - Lab code lives in `labs/NN-name/`. First: `labs/01-libvirt-cluster/`.
 - MISSION.md roadmap + DoD updated to match. NOTES.md updated (PT-BR writing, Astro blog, old Dell).
 
 ## Delivered this session
-- `labs/01-libvirt-cluster/` — full Terraform (versions/variables/main/outputs, cloud-init template,
+- `labs/01-libvirt-cluster/` - full Terraform (versions/variables/main/outputs, cloud-init template,
   tfvars example, .gitignore, README). Fixes 4 bugs from his hand-written draft: shared disk →
   per-node CoW overlays; no cloud-init → per-node cloud-init w/ SSH key; mangled image URL → var;
   inconsistent count.
@@ -34,7 +34,7 @@ Two corrections surfaced after Lesson 01:
 ## Open / next
 - **Not yet validated:** no terraform/tofu binary on the dev machine. Install (mise/dnf) → `fmt` +
   `validate` + real `apply` on the Dell. This is the immediate verification gap.
-- After apply works: Experiment 2 (router VM / gateway) — the networking really starts there.
+- After apply works: Experiment 2 (router VM / gateway) - the networking really starts there.
 - Reconcile or archive the old `docs/01`, `docs/02` (they describe the torn-down manual cluster).
-- Blog: "Laboratório de Confiabilidade Backend (Parte 1)" once the lab actually runs — use the
+- Blog: "Laboratório de Confiabilidade Backend (Parte 1)" once the lab actually runs - use the
   persona skill, do NOT write results before they exist.

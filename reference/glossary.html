@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Glossary — backend-reliability-lab</title>
+  <title>Glossary - backend-reliability-lab</title>
   <link rel="stylesheet" href="../assets/styles.css">
 </head>
 <body>
@@ -18,7 +18,7 @@
     fuzzy. Terms are grouped by the mission's three stops.
   </div>
 
-  <h2>Stop 1 — The Cluster (k3s)</h2>
+  <h2>Stop 1 - The Cluster (k3s)</h2>
   <table>
     <tbody>
       <tr><td><strong>Kubernetes (k8s)</strong></td><td>Orchestrator that schedules containers across many machines and keeps declared state true. You describe <em>what</em> you want; it makes it so.</td></tr>
@@ -32,32 +32,32 @@
       <tr><td><strong>Controller-manager</strong></td><td>Reconciliation loops that drive actual state toward desired state.</td></tr>
       <tr><td><strong>kubelet</strong></td><td>Per-node agent. Takes pod specs from the API server and tells the runtime to start containers. On <em>every</em> node.</td></tr>
       <tr><td><strong>containerd</strong></td><td>The container runtime k3s embeds. Actually pulls images and runs containers. (Later swapped/augmented by gVisor's <code>runsc</code>.)</td></tr>
-      <tr><td><strong>CNI</strong></td><td>Container Network Interface — the plugin that gives every pod an IP and wires pod-to-pod traffic. k3s ships <strong>flannel</strong>.</td></tr>
+      <tr><td><strong>CNI</strong></td><td>Container Network Interface - the plugin that gives every pod an IP and wires pod-to-pod traffic. k3s ships <strong>flannel</strong>.</td></tr>
       <tr><td><strong>flannel</strong></td><td>k3s's default CNI. Simple overlay network across nodes.</td></tr>
       <tr><td><strong>etcd</strong></td><td>Distributed key-value store holding all cluster state. Consistency via the Raft consensus algorithm; needs a quorum.</td></tr>
       <tr><td><strong>Quorum</strong></td><td>Strict majority, <code>floor(N/2)+1</code>, required to commit a write. Why HA clusters use odd counts (3, 5, 7).</td></tr>
       <tr><td><strong>HA (High Availability)</strong></td><td>Cluster survives losing a node without going down. A 3-server k3s tolerates 1 server failure.</td></tr>
       <tr><td><strong>CoreDNS</strong></td><td>In-cluster DNS. Lets pods reach each other by service name.</td></tr>
-      <tr><td><strong>Traefik</strong></td><td>k3s's bundled ingress controller — routes outside HTTP traffic to services.</td></tr>
+      <tr><td><strong>Traefik</strong></td><td>k3s's bundled ingress controller - routes outside HTTP traffic to services.</td></tr>
       <tr><td><strong>ServiceLB</strong></td><td>k3s's built-in load balancer for <code>Service type: LoadBalancer</code> (no cloud needed).</td></tr>
       <tr><td><strong>Pod</strong></td><td>Smallest deployable unit: one or more containers sharing a network namespace.</td></tr>
       <tr><td><strong>RuntimeClass</strong></td><td>k8s object selecting <em>which</em> runtime runs a pod. The hook we'll use to send pods into gVisor.</td></tr>
     </tbody>
   </table>
 
-  <h2>Stop 2 — The Sandbox (gVisor)</h2>
+  <h2>Stop 2 - The Sandbox (gVisor)</h2>
   <table>
     <tbody>
       <tr><td><strong>gVisor</strong></td><td>Google's user-space application kernel that sandboxes containers by intercepting their syscalls, written in memory-safe Go.</td></tr>
-      <tr><td><strong>runsc</strong></td><td>gVisor's OCI-compatible runtime binary — the drop-in you register so containerd can run pods inside gVisor.</td></tr>
+      <tr><td><strong>runsc</strong></td><td>gVisor's OCI-compatible runtime binary - the drop-in you register so containerd can run pods inside gVisor.</td></tr>
       <tr><td><strong>Sentry</strong></td><td>gVisor's core: the user-space "kernel" that services intercepted syscalls instead of passing them to the host.</td></tr>
       <tr><td><strong>Gofer</strong></td><td>Restricted host process that mediates filesystem access (via 9P) so the Sentry never touches host files directly.</td></tr>
       <tr><td><strong>Syscall</strong></td><td>A program's request to the OS kernel (open a file, send a packet). The boundary gVisor guards.</td></tr>
-      <tr><td><strong>OCI</strong></td><td>Open Container Initiative — the runtime spec that lets <code>runsc</code> stand in for <code>runc</code>.</td></tr>
+      <tr><td><strong>OCI</strong></td><td>Open Container Initiative - the runtime spec that lets <code>runsc</code> stand in for <code>runc</code>.</td></tr>
     </tbody>
   </table>
 
-  <h2>Stop 3 — The Cloud Run Layer (Knative)</h2>
+  <h2>Stop 3 - The Cloud Run Layer (Knative)</h2>
   <table>
     <tbody>
       <tr><td><strong>Knative Serving</strong></td><td>Adds serverless request-driven workloads (incl. scale-to-zero) on top of Kubernetes. The open-source ancestor of Google Cloud Run.</td></tr>
@@ -67,13 +67,13 @@
       <tr><td><strong>Route</strong></td><td>Maps a URL to one or more Revisions; supports fractional traffic splits.</td></tr>
       <tr><td><strong>Scale-to-zero</strong></td><td>Idle Revisions drop to 0 pods; next request wakes them (a cold start). The defining Cloud Run trait.</td></tr>
       <tr><td><strong>Activator</strong></td><td>Catches requests for a scaled-to-zero Revision, holds them, and triggers scale-up.</td></tr>
-      <tr><td><strong>KPA</strong></td><td>Knative Pod Autoscaler — the concurrency-based autoscaler driving scale-to-zero.</td></tr>
+      <tr><td><strong>KPA</strong></td><td>Knative Pod Autoscaler - the concurrency-based autoscaler driving scale-to-zero.</td></tr>
       <tr><td><strong>Kourier</strong></td><td>Lightweight Knative networking layer (ingress). Homelab-friendly alternative to Istio/Contour.</td></tr>
     </tbody>
   </table>
 
   <div class="lesson-footer">
-    <p><span class="pill">Back to</span> <a href="../lessons/0001-k3s-architecture-and-3-node-topology.html">Lesson 01 — k3s Architecture</a></p>
+    <p><span class="pill">Back to</span> <a href="../lessons/0001-k3s-architecture-and-3-node-topology.html">Lesson 01 - k3s Architecture</a></p>
   </div>
 
 </body>
